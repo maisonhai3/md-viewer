@@ -44,7 +44,7 @@ Maintainer: maisonhai3 <maisonhai3@users.noreply.github.com>
 Section: text
 Priority: optional
 Depends: $depends, libvulkan1, libwayland-client0, libfontconfig1, fonts-dejavu-core
-Recommends: mesa-vulkan-drivers | vulkan-icd, xdg-desktop-portal
+Recommends: mesa-vulkan-drivers | vulkan-icd, fonts-dejavu-extra, xdg-desktop-portal
 Homepage: https://github.com/maisonhai3/md-viewer
 Description: Markdown viewer
  Desktop app for reading Markdown files, built with Rust and GPUI.

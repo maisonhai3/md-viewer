@@ -16,20 +16,34 @@ use crate::markdown::{Block, Image, Inline, ListItem};
 use crate::theme::Theme;
 use crate::viewer::Viewer;
 
-pub const UI_FONT: &str = ".SystemUIFont";
+/// Phông chữ giao diện và nội dung. Trên Linux, GPUI làm mất chữ đậm và nghiêng
+/// khi phải tự thay phông, nên chọn sẵn phông có trên máy. Phông có file đậm riêng
+/// được ưu tiên vì GPUI chưa lấy được nét đậm từ phông biến thiên.
+const UI_FONTS: &[&str] = if cfg!(any(target_os = "macos", target_os = "windows")) {
+    &[".SystemUIFont"]
+} else {
+    &[
+        "Noto Sans",
+        "DejaVu Sans",
+        "Liberation Sans",
+        "Ubuntu",
+        "Adwaita Sans",
+        "Cantarell",
+    ]
+};
 /// Phông chữ mã theo thứ tự ưu tiên; dùng phông đầu tiên có trên máy.
 /// GPUI thay phông thiếu bằng phông có độ rộng thay đổi nên phải tự chọn.
 const MONO_FONTS: &[&str] = if cfg!(target_os = "macos") {
     &["Menlo"]
 } else if cfg!(target_os = "windows") {
-    &["Consolas", "Courier New"]
+    &["Consolas"]
 } else {
     &[
         "DejaVu Sans Mono",
         "Noto Sans Mono",
+        "Liberation Mono",
         "Ubuntu Mono",
         "Adwaita Mono",
-        "Liberation Mono",
         "Source Code Pro",
         "FreeMono",
     ]
@@ -37,23 +51,44 @@ const MONO_FONTS: &[&str] = if cfg!(target_os = "macos") {
 /// Cỡ chữ thân bài ở mức thu phóng 100%.
 const BASE_SIZE: f32 = 15.0;
 
-pub fn mono_font(cx: &App) -> SharedString {
-    // macOS và Windows luôn có sẵn phông đầu tiên, khỏi phải liệt kê.
-    if cfg!(any(target_os = "macos", target_os = "windows")) {
-        return MONO_FONTS[0].into();
-    }
-    pick_font(MONO_FONTS, &cx.text_system().all_font_names()).into()
+/// Phông đã chọn cho máy đang chạy.
+#[derive(Clone)]
+pub struct Fonts {
+    pub ui: SharedString,
+    pub mono: SharedString,
 }
 
-fn pick_font(wanted: &[&'static str], installed: &[String]) -> &'static str {
-    wanted
-        .iter()
-        .find(|name| installed.iter().any(|font| font == *name))
-        .unwrap_or(&wanted[0])
+impl Fonts {
+    pub fn detect(cx: &App) -> Self {
+        // Không dùng `all_font_names`: danh sách đó có cả phông dự phòng của GPUI
+        // dù máy chưa cài. Phông thiếu sẽ được thay bằng phông mang tên khác.
+        let text_system = cx.text_system();
+        let installed = |name: &str| {
+            let id = text_system.resolve_font(&font(name.to_string()));
+            text_system
+                .get_font_for_id(id)
+                .is_some_and(|found| found.family == name)
+        };
+        Self {
+            ui: pick_font(UI_FONTS, installed).into(),
+            mono: pick_font(MONO_FONTS, installed).into(),
+        }
+    }
+}
+
+/// Phông đầu tiên có trên máy. Chỉ có một lựa chọn thì khỏi phải kiểm tra.
+fn pick_font(wanted: &[&'static str], installed: impl Fn(&str) -> bool) -> &'static str {
+    match wanted {
+        [only] => only,
+        _ => wanted
+            .iter()
+            .find(|name| installed(name))
+            .unwrap_or(&wanted[0]),
+    }
 }
 
 pub struct RenderContext {
-    pub mono_font: SharedString,
+    pub fonts: Fonts,
     pub theme: Theme,
     pub zoom: f32,
     /// Bề rộng tối đa của cột nội dung.
@@ -249,7 +284,7 @@ impl Renderer<'_> {
                 .rounded_md()
                 .border_1()
                 .border_color(theme.border)
-                .font_family(self.context.mono_font.clone())
+                .font_family(self.context.fonts.mono.clone())
                 .text_size(context.size(BASE_SIZE * 0.82))
                 .text_color(theme.muted)
                 .child(SharedString::from(text.clone()))
@@ -270,9 +305,9 @@ impl Renderer<'_> {
             .iter()
             .map(|&(len, style)| {
                 let mut run_font: Font = if style.code {
-                    font(self.context.mono_font.clone())
+                    font(self.context.fonts.mono.clone())
                 } else {
-                    font(UI_FONT)
+                    font(self.context.fonts.ui.clone())
                 };
                 run_font.weight = if style.bold {
                     FontWeight::BOLD
@@ -329,7 +364,7 @@ impl Renderer<'_> {
         let theme = context.theme;
         let run = |len, color| TextRun {
             len,
-            font: font(context.mono_font.clone()),
+            font: font(context.fonts.mono.clone()),
             color,
             background_color: None,
             underline: None,
@@ -655,7 +690,6 @@ impl Renderer<'_> {
 /// Style chữ chung cho một block cấp cao nhất.
 pub fn body_text<E: Styled>(element: E, zoom: f32) -> E {
     element
-        .font_family(UI_FONT)
         .text_size(px(BASE_SIZE * zoom))
         .line_height(relative(1.6))
 }
@@ -666,8 +700,7 @@ mod tests {
 
     #[test]
     fn picks_first_installed_font() {
-        let installed = ["C".to_string(), "B".to_string()];
-        assert_eq!(pick_font(&["A", "B", "C"], &installed), "B");
-        assert_eq!(pick_font(&["A"], &installed), "A");
+        assert_eq!(pick_font(&["A", "B", "C"], |name| name != "A"), "B");
+        assert_eq!(pick_font(&["A", "B"], |_| false), "A");
     }
 }

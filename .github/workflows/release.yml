@@ -58,6 +58,11 @@ jobs:
       - run: rustup update stable --no-self-update
       - run: cargo test --locked
       - run: scripts/bundle.sh universal
+      - name: Mở thử app
+        run: |
+          "target/Markdown Viewer.app/Contents/MacOS/md-viewer" samples/demo.md &
+          sleep 10
+          kill $!  # lỗi nếu app đã tự thoát
       - name: Nén app
         run: |
           mkdir dist
@@ -91,6 +96,11 @@ jobs:
           "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
       - run: cargo test --locked
       - run: cargo build --locked --release
+      - name: Mở thử app
+        run: |
+          "target/release/md-viewer.exe" samples/demo.md &
+          sleep 10
+          kill $!  # lỗi nếu app đã tự thoát
       - name: Nén app
         run: |
           name="md-viewer-$(scripts/version.sh)-windows-x86_64"

@@ -14,7 +14,7 @@ use gpui::{
 
 use crate::links::{self, Target};
 use crate::markdown::{self, Block, Document};
-use crate::render::{self, RenderContext, UI_FONT};
+use crate::render::{self, Fonts, RenderContext};
 use crate::theme::Theme;
 use crate::{
     GoBack, OpenFile, PageDown, PageUp, Reload, ScrollBottom, ScrollDown, ScrollTop, ScrollUp,
@@ -60,7 +60,7 @@ pub struct Viewer {
     /// `None` là theo giao diện của hệ thống.
     dark: Option<bool>,
     title: SharedString,
-    mono_font: SharedString,
+    fonts: Fonts,
     inbox: Inbox,
     _watcher: Task<()>,
     _appearance: Subscription,
@@ -128,7 +128,7 @@ impl Viewer {
             show_toc: true,
             dark: None,
             title: "Markdown Viewer".into(),
-            mono_font: render::mono_font(cx),
+            fonts: Fonts::detect(cx),
             inbox,
             _watcher: watcher,
             _appearance: appearance,
@@ -592,7 +592,7 @@ impl Viewer {
             .min(CONTENT_WIDTH * self.zoom)
             .max(100.0);
         let context = RenderContext {
-            mono_font: self.mono_font.clone(),
+            fonts: self.fonts.clone(),
             theme,
             zoom: self.zoom,
             content_width: px(content_width),
@@ -751,7 +751,7 @@ impl Render for Viewer {
             .flex_col()
             .bg(theme.background)
             .text_color(theme.text)
-            .font_family(UI_FONT)
+            .font_family(self.fonts.ui.clone())
             .text_size(px(13.0))
             .child(self.toolbar(theme, cx))
             .when_some(self.message.clone(), |this, message| {
