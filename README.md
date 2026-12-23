@@ -95,6 +95,8 @@ máy chỉ được mở nếu là file Markdown, và mở ngay trong app.
 
 ## Giấy phép
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). Bạn được tự do dùng, sửa, chia sẻ và làm
-sản phẩm riêng từ code này cho mục đích phi thương mại. Không được bán hoặc dùng vào
-mục đích thương mại. Khi chia sẻ lại, hãy kèm giấy phép này và file [NOTICE](NOTICE).
+Copyright (C) 2026 maisonhai3
+
+Phần mềm tự do theo [GNU GPL phiên bản 3](LICENSE) hoặc mới hơn. Bạn được dùng, sửa,
+chia sẻ và làm sản phẩm riêng từ code này. Nếu phát hành bản của mình, bạn phải công khai
+mã nguồn của bản đó và giữ nguyên giấy phép GPL. Phần mềm không kèm bảo hành nào.
