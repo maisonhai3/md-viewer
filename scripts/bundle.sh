@@ -1,27 +1,37 @@
 #!/bin/sh
 # Đóng gói thành "Markdown Viewer.app" trong thư mục target/.
-# Cách dùng: scripts/bundle.sh [release|debug]
+# Cách dùng: scripts/bundle.sh [release|debug|universal]
+# `universal` là bản release chạy được trên cả Apple Silicon và Intel.
 set -eu
 
 profile="${1:-release}"
-case "$profile" in
-    release) flags="--release" ;;
-    debug) flags="" ;;
-    *) echo "Cách dùng: $0 [release|debug]" >&2; exit 1 ;;
-esac
-
 cd "$(dirname "$0")/.."
 PATH="$HOME/.cargo/bin:$PATH"
+# Khớp với LSMinimumSystemVersion bên dưới.
+export MACOSX_DEPLOYMENT_TARGET=12.0
 
-# shellcheck disable=SC2086
-cargo build $flags
+case "$profile" in
+    release) cargo build --locked --release; binary="target/release/md-viewer" ;;
+    debug) cargo build --locked; binary="target/debug/md-viewer" ;;
+    universal)
+        arm=aarch64-apple-darwin
+        intel=x86_64-apple-darwin
+        rustup target add "$arm" "$intel"
+        cargo build --locked --release --target "$arm" --target "$intel"
+        binary="target/md-viewer-universal"
+        lipo -create -output "$binary" \
+            "target/$arm/release/md-viewer" "target/$intel/release/md-viewer"
+        ;;
+    *) echo "Cách dùng: $0 [release|debug|universal]" >&2; exit 1 ;;
+esac
+version="$(scripts/version.sh)"
 
 app="target/Markdown Viewer.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
-cp "target/$profile/md-viewer" "$app/Contents/MacOS/md-viewer"
+cp "$binary" "$app/Contents/MacOS/md-viewer"
 
-cat > "$app/Contents/Info.plist" <<'PLIST'
+cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -31,8 +41,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>local.md-viewer</string>
     <key>CFBundleExecutable</key><string>md-viewer</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>$version</string>
+    <key>CFBundleVersion</key><string>$version</string>
     <key>LSMinimumSystemVersion</key><string>12.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>CFBundleDocumentTypes</key>

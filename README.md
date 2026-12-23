@@ -2,22 +2,49 @@
 
 App desktop xem file Markdown, viết bằng Rust và [GPUI](https://www.gpui.rs) 0.2.2.
 
-## Chạy
+## Cài đặt
 
-Cần Rust (stable) và Xcode Command Line Tools. Không cần cài Xcode đầy đủ vì
-shader của GPUI được biên dịch lúc chạy (feature `runtime_shaders`).
+Tải từ trang [Releases](https://github.com/maisonhai3/md-viewer/releases):
+
+| Hệ điều hành | File |
+|--------------|------|
+| macOS 12 trở lên (Apple Silicon và Intel) | `md-viewer-*-macos-universal.zip` |
+| Windows 10/11 (x64) | `md-viewer-*-windows-x86_64.zip` |
+| Ubuntu 22.04, Debian 12 trở lên (x64) | `md-viewer_*_amd64.deb` |
+| Linux khác (x64, glibc 2.35 trở lên) | `md-viewer-*-linux-x86_64.tar.gz` |
+
+Các gói chưa được ký bằng chứng chỉ trả phí nên lần đầu mở sẽ có cảnh báo:
+
+- **macOS**: mở app một lần, rồi vào System Settings → Privacy & Security, bấm
+  **Open Anyway**.
+- **Windows**: bấm **More info** → **Run anyway**.
+
+Linux cần driver Vulkan (thường là gói `mesa-vulkan-drivers`). Cài file `.deb` bằng
+`sudo apt install ./md-viewer_*_amd64.deb` để tự kéo các thư viện cần thiết.
+
+## Chạy từ mã nguồn
+
+Cần Rust (stable) và:
+
+- **macOS**: Xcode Command Line Tools. Không cần cài Xcode đầy đủ vì shader của GPUI
+  được biên dịch lúc chạy (feature `runtime_shaders`).
+- **Windows**: Visual Studio Build Tools (C++) và Windows SDK. Bản release cần `fxc.exe`
+  của SDK; nếu không tự tìm thấy thì đặt biến `GPUI_FXC_PATH`.
+- **Linux**: `libfontconfig-dev libwayland-dev libxcb1-dev libxkbcommon-dev
+  libxkbcommon-x11-dev`.
 
 ```bash
 cargo run --release -- samples/demo.md
 ```
 
-Đóng gói thành app macOS (`target/Markdown Viewer.app`):
+Đóng gói:
 
 ```bash
-scripts/bundle.sh
+scripts/bundle.sh           # macOS: target/Markdown Viewer.app
+scripts/package-linux.sh    # Linux: .deb và .tar.gz trong dist/
 ```
 
-Sau đó có thể kéo app vào thư mục Applications, hoặc dùng **Open With** trong
+Trên macOS có thể kéo app vào thư mục Applications, hoặc dùng **Open With** trong
 Finder để mở file `.md`.
 
 ## Tính năng
@@ -33,6 +60,8 @@ Finder để mở file `.md`.
 - Mở file bằng `⌘O`, kéo thả, tham số dòng lệnh hoặc từ Finder
 
 ## Phím tắt
+
+Trên Windows và Linux, dùng `Ctrl` thay cho `⌘`.
 
 | Phím | Chức năng |
 |------|-----------|
@@ -86,12 +115,29 @@ Khoảng 26 MB là bộ đệm hình, tăng theo kích thước cửa sổ.
 - Chưa tô màu TOML, Swift, Kotlin, Dockerfile. TypeScript dùng bộ tô màu JavaScript.
 - Ảnh đã tải được lưu đệm: sửa file ảnh thì bấm `⌘R` để đọc lại.
 - Ảnh lớn được giữ nguyên độ phân giải trong RAM khi tài liệu đang mở.
-- Chỉ một cửa sổ. Mới build và test trên macOS (Apple Silicon).
+- Chỉ một cửa sổ.
+- Windows và Linux không có thanh menu; dùng thanh công cụ và phím tắt.
+- Windows: không mở ảnh và liên kết trỏ tới ổ mạng (`\\máy\thư-mục`), xem mục Bảo mật.
+- Linux: trên GNOME Wayland cửa sổ có thể không có thanh tiêu đề; đóng bằng `Ctrl+Q`.
 
 ## Bảo mật
 
 Liên kết chỉ mở ra ngoài với `http`, `https` và `mailto`. Liên kết tới file trên
 máy chỉ được mở nếu là file Markdown, và mở ngay trong app.
+
+Trên Windows, đường dẫn mạng trong tài liệu bị chặn: chỉ cần hiện một ảnh ở đó là Windows
+tự đăng nhập vào máy lạ và làm lộ mã băm mật khẩu.
+
+## Phát hành
+
+Mỗi lần push, GitHub Actions test và đóng gói cho cả ba hệ điều hành; tải thử ở mục
+Artifacts của lần chạy. Để phát hành: nâng `version` trong `Cargo.toml`, chạy
+`cargo check` để cập nhật `Cargo.lock`, commit, rồi gắn tag trùng phiên bản:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
 
 ## Giấy phép
 

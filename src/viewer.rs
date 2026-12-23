@@ -60,6 +60,7 @@ pub struct Viewer {
     /// `None` là theo giao diện của hệ thống.
     dark: Option<bool>,
     title: SharedString,
+    mono_font: SharedString,
     inbox: Inbox,
     _watcher: Task<()>,
     _appearance: Subscription,
@@ -127,6 +128,7 @@ impl Viewer {
             show_toc: true,
             dark: None,
             title: "Markdown Viewer".into(),
+            mono_font: render::mono_font(cx),
             inbox,
             _watcher: watcher,
             _appearance: appearance,
@@ -590,6 +592,7 @@ impl Viewer {
             .min(CONTENT_WIDTH * self.zoom)
             .max(100.0);
         let context = RenderContext {
+            mono_font: self.mono_font.clone(),
             theme,
             zoom: self.zoom,
             content_width: px(content_width),
@@ -645,7 +648,11 @@ impl Viewer {
                     .text_color(theme.text)
                     .cursor(CursorStyle::PointingHand)
                     .hover(|style| style.bg(theme.hover))
-                    .child("Mở file…  ⌘O")
+                    .child(if cfg!(target_os = "macos") {
+                        "Mở file…  ⌘O"
+                    } else {
+                        "Mở file…  Ctrl+O"
+                    })
                     .on_click(
                         cx.listener(|this, _, window, cx| this.open_dialog(&OpenFile, window, cx)),
                     ),

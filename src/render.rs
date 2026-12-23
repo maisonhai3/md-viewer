@@ -17,11 +17,43 @@ use crate::theme::Theme;
 use crate::viewer::Viewer;
 
 pub const UI_FONT: &str = ".SystemUIFont";
-pub const MONO_FONT: &str = "Menlo";
+/// Phông chữ mã theo thứ tự ưu tiên; dùng phông đầu tiên có trên máy.
+/// GPUI thay phông thiếu bằng phông có độ rộng thay đổi nên phải tự chọn.
+const MONO_FONTS: &[&str] = if cfg!(target_os = "macos") {
+    &["Menlo"]
+} else if cfg!(target_os = "windows") {
+    &["Consolas", "Courier New"]
+} else {
+    &[
+        "DejaVu Sans Mono",
+        "Noto Sans Mono",
+        "Ubuntu Mono",
+        "Adwaita Mono",
+        "Liberation Mono",
+        "Source Code Pro",
+        "FreeMono",
+    ]
+};
 /// Cỡ chữ thân bài ở mức thu phóng 100%.
 const BASE_SIZE: f32 = 15.0;
 
+pub fn mono_font(cx: &App) -> SharedString {
+    // macOS và Windows luôn có sẵn phông đầu tiên, khỏi phải liệt kê.
+    if cfg!(any(target_os = "macos", target_os = "windows")) {
+        return MONO_FONTS[0].into();
+    }
+    pick_font(MONO_FONTS, &cx.text_system().all_font_names()).into()
+}
+
+fn pick_font(wanted: &[&'static str], installed: &[String]) -> &'static str {
+    wanted
+        .iter()
+        .find(|name| installed.iter().any(|font| font == *name))
+        .unwrap_or(&wanted[0])
+}
+
 pub struct RenderContext {
+    pub mono_font: SharedString,
     pub theme: Theme,
     pub zoom: f32,
     /// Bề rộng tối đa của cột nội dung.
@@ -217,7 +249,7 @@ impl Renderer<'_> {
                 .rounded_md()
                 .border_1()
                 .border_color(theme.border)
-                .font_family(MONO_FONT)
+                .font_family(self.context.mono_font.clone())
                 .text_size(context.size(BASE_SIZE * 0.82))
                 .text_color(theme.muted)
                 .child(SharedString::from(text.clone()))
@@ -237,7 +269,11 @@ impl Renderer<'_> {
             .runs
             .iter()
             .map(|&(len, style)| {
-                let mut run_font: Font = font(if style.code { MONO_FONT } else { UI_FONT });
+                let mut run_font: Font = if style.code {
+                    font(self.context.mono_font.clone())
+                } else {
+                    font(UI_FONT)
+                };
                 run_font.weight = if style.bold {
                     FontWeight::BOLD
                 } else {
@@ -293,7 +329,7 @@ impl Renderer<'_> {
         let theme = context.theme;
         let run = |len, color| TextRun {
             len,
-            font: font(MONO_FONT),
+            font: font(context.mono_font.clone()),
             color,
             background_color: None,
             underline: None,
@@ -622,4 +658,16 @@ pub fn body_text<E: Styled>(element: E, zoom: f32) -> E {
         .font_family(UI_FONT)
         .text_size(px(BASE_SIZE * zoom))
         .line_height(relative(1.6))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picks_first_installed_font() {
+        let installed = ["C".to_string(), "B".to_string()];
+        assert_eq!(pick_font(&["A", "B", "C"], &installed), "B");
+        assert_eq!(pick_font(&["A"], &installed), "A");
+    }
 }

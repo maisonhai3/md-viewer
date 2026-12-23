@@ -41,8 +41,34 @@ fn local(url: &str, base_dir: &Path) -> Target {
     if path.is_empty() {
         return Target::Unsupported;
     }
+    let path = percent_decode(path);
+    let path = if cfg!(windows) {
+        match windows_path(&path) {
+            Some(path) => path,
+            None => return Target::Unsupported,
+        }
+    } else {
+        &path
+    };
     // `join` giữ nguyên đường dẫn tuyệt đối.
-    Target::File(base_dir.join(percent_decode(path)), anchor)
+    Target::File(base_dir.join(path), anchor)
+}
+
+/// Chuẩn hoá đường dẫn trong tài liệu cho Windows.
+///
+/// Trả về `None` với đường dẫn mạng (`\\máy\thư-mục`): chỉ cần hiện ảnh ở đó là
+/// Windows tự đăng nhập vào máy lạ và làm lộ mã băm mật khẩu của người dùng.
+fn windows_path(path: &str) -> Option<&str> {
+    let is_separator = |b: Option<&u8>| matches!(b, Some(b'/' | b'\\'));
+    // `file:///C:/a.md` để lại `/C:/a.md`, phải bỏ dấu gạch đầu.
+    let path = match path.as_bytes() {
+        [first, drive, b':', ..] if is_separator(Some(first)) && drive.is_ascii_alphabetic() => {
+            &path[1..]
+        }
+        _ => path,
+    };
+    let bytes = path.as_bytes();
+    (!(is_separator(bytes.first()) && is_separator(bytes.get(1)))).then_some(path)
 }
 
 fn scheme(url: &str) -> Option<String> {
@@ -117,6 +143,35 @@ mod tests {
             Target::Unsupported
         );
         assert_eq!(resolve("", base), Target::Unsupported);
+    }
+
+    #[test]
+    fn windows_paths_drop_leading_slash_and_reject_network() {
+        assert_eq!(windows_path("/C:/a b.md"), Some("C:/a b.md"));
+        assert_eq!(windows_path(r"C:\a.md"), Some(r"C:\a.md"));
+        assert_eq!(windows_path("/docs/a.md"), Some("/docs/a.md"));
+        assert_eq!(windows_path("a.md"), Some("a.md"));
+        for path in [
+            r"\\host\a.png",
+            "//host/a.png",
+            r"/\host\a.png",
+            r"\\?\C:\a",
+        ] {
+            assert_eq!(windows_path(path), None, "{path}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn network_paths_are_unsupported_on_windows() {
+        let base = Path::new(r"C:\docs");
+        for url in [r"\\host\a.png", "%5C%5Chost/a.png", "file:////host/a.png"] {
+            assert_eq!(resolve(url, base), Target::Unsupported, "{url}");
+        }
+        assert_eq!(
+            resolve("file:///C:/tmp/a.md", base),
+            Target::File("C:/tmp/a.md".into(), None)
+        );
     }
 
     #[test]

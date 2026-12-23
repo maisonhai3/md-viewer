@@ -1,3 +1,9 @@
+// Bản release trên Windows không mở kèm cửa sổ dòng lệnh.
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
+
 mod highlight;
 mod links;
 mod markdown;
@@ -77,6 +83,8 @@ fn main() {
                 title: Some("Markdown Viewer".into()),
                 ..Default::default()
             }),
+            // Trùng tên file .desktop để Linux gắn đúng cửa sổ với app.
+            app_id: Some("md-viewer".into()),
             ..Default::default()
         };
         let opened = cx.open_window(options, |window, cx| {

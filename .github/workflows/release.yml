@@ -1,0 +1,125 @@
+# Mỗi lần push: test và đóng gói cho cả ba hệ điều hành.
+# Push tag `v*`: làm như trên rồi đăng các gói lên GitHub Releases.
+name: Release
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Không huỷ giữa chừng khi đang phát hành.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Chặn sớm nếu quên nâng phiên bản trước khi gắn tag.
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag phải khớp phiên bản trong Cargo.toml
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(scripts/version.sh)"
+
+  linux:
+    needs: version
+    # Bản cũ để gói chạy được trên nhiều distro (glibc 2.35 trở lên).
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cài thư viện
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig-dev libwayland-dev libxcb1-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev
+      - run: rustup update stable --no-self-update
+      - run: cargo test --locked
+      - run: scripts/package-linux.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update
+      - run: cargo test --locked
+      - run: scripts/bundle.sh universal
+      - name: Nén app
+        run: |
+          mkdir dist
+          ditto -c -k --keepParent "target/Markdown Viewer.app" \
+            "dist/md-viewer-$(scripts/version.sh)-macos-universal.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Gộp thư viện C vào file .exe để máy người dùng khỏi cài Visual C++.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update
+      - name: Tìm fxc.exe
+        # GPUI cần fxc để biên dịch shader ở bản release.
+        shell: pwsh
+        run: |
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\fxc.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          if (-not $fxc) { throw "Không tìm thấy fxc.exe" }
+          "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Nén app
+        run: |
+          name="md-viewer-$(scripts/version.sh)-windows-x86_64"
+          mkdir -p "dist/$name"
+          cp target/release/md-viewer.exe README.md LICENSE "dist/$name/"
+          (cd dist && 7z a "$name.zip" "$name" && rm -r "$name")
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Đăng bản phát hành
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -- * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "Markdown Viewer $GITHUB_REF_NAME" -- *

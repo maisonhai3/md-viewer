@@ -21,6 +21,11 @@ opt-level = 3
 lto = "thin"
 strip = true
 
+# gpui kéo theo `xattr` 0.2.3, bản này không biên dịch được trên Linux với
+# `libc` từ 0.2.190. Dòng này chỉ để `cargo update` không nâng quá mức đó.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = ">=0.2, <0.2.190"
+
 [dev-dependencies]
 gpui = { version = "0.2.2", features = ["test-support", "runtime_shaders"] }
 

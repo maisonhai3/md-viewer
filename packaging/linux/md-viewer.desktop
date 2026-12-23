@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Markdown Viewer
+Comment=Đọc file Markdown
+Exec=md-viewer %f
+Icon=text-x-generic
+Terminal=false
+Categories=Office;Viewer;
+MimeType=text/markdown;text/x-markdown;
+StartupWMClass=md-viewer
