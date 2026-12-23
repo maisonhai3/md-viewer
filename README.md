@@ -92,3 +92,9 @@ Khoảng 26 MB là bộ đệm hình, tăng theo kích thước cửa sổ.
 
 Liên kết chỉ mở ra ngoài với `http`, `https` và `mailto`. Liên kết tới file trên
 máy chỉ được mở nếu là file Markdown, và mở ngay trong app.
+
+## Giấy phép
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). Bạn được tự do dùng, sửa, chia sẻ và làm
+sản phẩm riêng từ code này cho mục đích phi thương mại. Không được bán hoặc dùng vào
+mục đích thương mại. Khi chia sẻ lại, hãy kèm giấy phép này và file [NOTICE](NOTICE).
