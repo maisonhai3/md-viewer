@@ -1,0 +1,28 @@
+[package]
+name = "md-viewer"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+pulldown-cmark = { version = "0.13", default-features = false }
+syntect = { version = "5.3", default-features = false, features = ["default-onig"] }
+
+# Dùng Oniguruma (`default-onig`) thay vì `default-fancy`: tốn ít RAM hơn nhiều.
+# Tô màu cú pháp rất chậm nếu không tối ưu, kể cả trong bản debug.
+[profile.dev.package.syntect]
+opt-level = 3
+
+[profile.dev.package.onig_sys]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[dev-dependencies]
+gpui = { version = "0.2.2", features = ["test-support", "runtime_shaders"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+raw-window-handle = "0.6"
